@@ -66,7 +66,8 @@ def main() -> None:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="60">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <title>OurDomain South East — availability</title>
 <style>
   :root {{ color-scheme: light dark; }}
@@ -104,8 +105,9 @@ def main() -> None:
     <div class="row"><span>Last available</span><span style="text-align:right">{hist_value}</span></div>
     <div class="row"><span>Last checked</span><span>{checked}</span></div>
     <a class="btn" href="{URL}" target="_blank" rel="noopener">Open the booking page →</a>
-    <div class="foot">Watches plain 1 &amp; 2 bedroom only (no Superior). Page refreshes every 60s. Times are Amsterdam time.</div>
+    <div class="foot">Watches plain 1 &amp; 2 bedroom only (no Superior). Re-checks every ~5 min; this page syncs every ~15 min. Times are Amsterdam time.</div>
   </div>
+  <script>setTimeout(function(){{ location.replace(location.pathname + '?t=' + Date.now()); }}, 60000);</script>
 </body>
 </html>"""
 
