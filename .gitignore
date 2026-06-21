@@ -1,0 +1,11 @@
+# Never upload secrets or local-only files to GitHub
+watcher_email.env
+watcher_state.json
+*.log
+__pycache__/
+*.app
+*.applescript
+*.plist
+*.plist.disabled
+launchd.out.log
+launchd.err.log
