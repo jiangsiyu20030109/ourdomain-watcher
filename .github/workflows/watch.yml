@@ -1,14 +1,14 @@
 name: OurDomain watcher
 
-# Runs on GitHub's servers 24/7 - no Mac needed.
+# This workflow keeps ITSELF running so it doesn't depend on GitHub's
+# unreliable free scheduler: each run checks every 5 min for ~15 min, then
+# re-launches the next run. The schedule below is only a safety net that
+# restarts the chain if it ever stops.
 on:
   schedule:
-    # Every 5 minutes. NOTE: GitHub's scheduler is best-effort and often runs
-    # a few minutes late (sometimes every ~5-20 min). That's normal and free.
-    - cron: '*/5 * * * *'
-  workflow_dispatch:   # lets you press "Run workflow" by hand from the Actions tab
+    - cron: '*/15 * * * *'   # backstop only - restarts the chain if it dies
+  workflow_dispatch:
 
-# Needed so the watcher can publish the status dashboard to GitHub Pages.
 permissions:
   contents: read
   pages: write
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - name: Get the code
         uses: actions/checkout@v4
@@ -51,7 +51,7 @@ jobs:
           restore-keys: |
             watcher-state-
 
-      - name: Run the watcher (email + phone push)
+      - name: Watch ~15 min, checking every 5 (email + phone push)
         env:
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
@@ -60,7 +60,7 @@ jobs:
           ALERT_TO: ${{ secrets.ALERT_TO }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           WATCHER_STATE: watcher_state.json
-        run: python ourdomain_watcher.py
+        run: timeout 900 python ourdomain_watcher.py --loop --interval 5 || true
 
       - name: Build the status dashboard
         env:
@@ -71,6 +71,18 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+      - name: Re-launch the next run (keeps it going ~24/7)
+        if: always()
+        env:
+          DISPATCH_TOKEN: ${{ secrets.DISPATCH_TOKEN }}
+        run: |
+          curl -sS -X POST \
+            -H "Authorization: Bearer $DISPATCH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/watch.yml/dispatches" \
+            -d '{"ref":"main"}'
 
   deploy:
     needs: check
