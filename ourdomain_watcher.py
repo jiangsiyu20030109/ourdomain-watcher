@@ -45,6 +45,7 @@ import re
 import smtplib
 import sys
 import time
+import urllib.request
 from datetime import datetime, timezone
 from email.message import EmailMessage
 from pathlib import Path
@@ -205,6 +206,28 @@ def send_email(subject: str, body: str) -> None:
     print(f"[ok] alert e-mailed to {to}")
 
 
+def send_push(title: str, message: str, click_url: str) -> None:
+    """Send a phone notification via ntfy.sh (free). No-op if NTFY_TOPIC unset."""
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic:
+        return
+    try:
+        req = urllib.request.Request(
+            f"https://ntfy.sh/{topic}",
+            data=message.encode("utf-8"),
+            headers={
+                "Title": title,
+                "Priority": "urgent",
+                "Tags": "house,tada",
+                "Click": click_url,
+            },
+        )
+        urllib.request.urlopen(req, timeout=15)
+        print("[ok] phone push sent via ntfy")
+    except Exception as e:
+        print(f"[warn] phone push failed: {e}")
+
+
 def run_once(headful=False, dump=False, dry_run=False) -> bool:
     state = load_state()
     alerted = False
@@ -242,6 +265,12 @@ def run_once(headful=False, dump=False, dry_run=False) -> bool:
                 print("[dry-run] would send:\n" + subject + "\n\n" + body)
             else:
                 send_email(subject, body)
+                send_push(
+                    subject,
+                    f"{', '.join(newly)} available now at OurDomain South East. "
+                    f"Tap to open the booking page.",
+                    BOOK_LINKS["Booking portal"],
+                )
             alerted = True
         else:
             print(f"[ok] no new 1BR/2BR for {label}. "

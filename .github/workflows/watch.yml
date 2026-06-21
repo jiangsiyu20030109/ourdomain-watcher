@@ -8,6 +8,12 @@ on:
     - cron: '*/5 * * * *'
   workflow_dispatch:   # lets you press "Run workflow" by hand from the Actions tab
 
+# Needed so the watcher can publish the status dashboard to GitHub Pages.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 concurrency:
   group: ourdomain-watcher
   cancel-in-progress: false
@@ -45,12 +51,34 @@ jobs:
           restore-keys: |
             watcher-state-
 
-      - name: Run the watcher
+      - name: Run the watcher (email + phone push)
         env:
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           ALERT_TO: ${{ secrets.ALERT_TO }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           WATCHER_STATE: watcher_state.json
         run: python ourdomain_watcher.py
+
+      - name: Build the status dashboard
+        env:
+          WATCHER_STATE: watcher_state.json
+        run: python make_dashboard.py
+
+      - name: Upload dashboard for Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish dashboard to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
