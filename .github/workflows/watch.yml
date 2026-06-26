@@ -87,10 +87,16 @@ jobs:
   deploy:
     needs: check
     runs-on: ubuntu-latest
+    # The dashboard is non-critical: if GitHub Pages has a transient hiccup
+    # ("other side closed" etc.), don't mark the whole run as failed - it just
+    # republishes on the next cycle. This stops false-alarm failure e-mails.
+    continue-on-error: true
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Publish dashboard to GitHub Pages
         id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        timeout-minutes: 5
